@@ -19,6 +19,8 @@ The tool is also available in AUR: [aur-out-of-date](https://aur.archlinux.org/p
 ```
 $ aur-out-of-date
 Usage of aur-out-of-date:
+  -co-maintainer
+        Include packages where user is co-maintainer
   -config string
         Config file (default "$XDG_CONFIG_HOME/aur-out-of-date/config.json")
   -devel
@@ -73,6 +75,10 @@ $ aur-out-of-date -json -pkg nodejs-osmtogeojson spectre-meltdown-checker
 Summary statistics can be enabled using `-statistics`.
 
 The option `-flag` flags out-of-date packages on AUR after a user prompt: "Should the package … be flagged out-of-date?"
+
+By passing the flag `-co-maintainer` or setting the option `IncludeCoMaintainer`
+to `true` in the configuration file, packages where the given AUR user is a
+co-maintainer will be included as well.
 
 The tool `aur-out-of-date` exists with code `4` if at least one out-of-date package has been found.
 

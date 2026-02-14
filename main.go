@@ -23,15 +23,16 @@ var conf *config.Config
 var statistics status.Statistics
 
 var commandline struct {
-	user            string
-	config          string
-	remote          bool
-	local           bool
-	includeVcsPkgs  bool
-	printJSON       bool
-	printStatistics bool
-	flagOnAur       bool
-	updatePKGBUILD  bool
+	user                string
+	config              string
+	remote              bool
+	local               bool
+	includeVcsPkgs      bool
+	includeCoMaintainer bool
+	printJSON           bool
+	printStatistics     bool
+	flagOnAur           bool
+	updatePKGBUILD      bool
 }
 
 func version(pkg pkg.Pkg) (upstream.Version, error) {
@@ -90,21 +91,8 @@ func handlePackages(vcsPackages bool, packages []pkg.Pkg, err error) {
 func main() {
 	configDir, _ := os.UserConfigDir()
 	defaultConfigFile := path.Join(configDir, "aur-out-of-date", "config.json")
-	flag.StringVar(&commandline.user, "user", "", "AUR username")
-	flag.StringVar(&commandline.config, "config", defaultConfigFile, "Config file")
-	flag.BoolVar(&commandline.remote, "pkg", false, "AUR package name(s)")
-	flag.BoolVar(&commandline.local, "local", false, "Local .SRCINFO files")
-	flag.BoolVar(&commandline.includeVcsPkgs, "devel", false, "Check -git/-svn/-hg packages")
-	flag.BoolVar(&commandline.printStatistics, "statistics", false, "Print summary statistics")
-	flag.BoolVar(&commandline.flagOnAur, "flag", false, "Flag out-of-date on AUR")
-	flag.BoolVar(&commandline.updatePKGBUILD, "update", false, "Update pkgver/pkgrel in local PKGBUILD files")
-	flag.BoolVar(&commandline.printJSON, "json", false, "Generate JSON Text Sequences (RFC 7464)")
-	flag.Parse()
 
-	// cache HTTP requests (RFC 7234)
-	cacheDir, _ := os.UserCacheDir()
-	cacheDir = path.Join(cacheDir, "aur-out-of-date")
-	http.DefaultClient = httpcache.NewTransport(diskcache.New(cacheDir)).Client()
+	flag.StringVar(&commandline.config, "config", defaultConfigFile, "Config file")
 
 	if c, err := config.FromFile(commandline.config); err != nil {
 		fmt.Fprintln(os.Stderr, "Failed to read config:", err)
@@ -113,8 +101,31 @@ func main() {
 		conf = c
 	}
 
+	flag.StringVar(&commandline.user, "user", "", "AUR username")
+	flag.BoolVar(&commandline.remote, "pkg", false, "AUR package name(s)")
+	flag.BoolVar(&commandline.local, "local", false, "Local .SRCINFO files")
+	flag.BoolVar(&commandline.includeVcsPkgs, "devel", false, "Check -git/-svn/-hg packages")
+	flag.BoolVar(&commandline.printStatistics, "statistics", false, "Print summary statistics")
+	flag.BoolVar(&commandline.flagOnAur, "flag", false, "Flag out-of-date on AUR")
+	flag.BoolVar(&commandline.updatePKGBUILD, "update", false, "Update pkgver/pkgrel in local PKGBUILD files")
+	flag.BoolVar(&commandline.printJSON, "json", false, "Generate JSON Text Sequences (RFC 7464)")
+	flag.BoolVar(&commandline.includeCoMaintainer, "co-maintainer", conf.IncludeCoMaintainer, "Include packages where user is co-maintainer")
+	flag.Parse()
+
+	// cache HTTP requests (RFC 7234)
+	cacheDir, _ := os.UserCacheDir()
+	cacheDir = path.Join(cacheDir, "aur-out-of-date")
+	http.DefaultClient = httpcache.NewTransport(diskcache.New(cacheDir)).Client()
+
 	if commandline.user != "" {
 		packages, err := aur.SearchBy(commandline.user, aur.Maintainer)
+		if commandline.includeCoMaintainer {
+			coPackages, coErr := aur.SearchBy(commandline.user, aur.CoMaintainers)
+			if coErr != nil {
+				panic(coErr)
+			}
+			packages = append(packages, coPackages...)
+		}
 		handlePackages(commandline.includeVcsPkgs, pkg.NewRemotePkgs(packages), err)
 	} else if commandline.remote {
 		pkgs := flag.Args()
