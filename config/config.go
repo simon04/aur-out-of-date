@@ -9,8 +9,9 @@ import (
 
 // Config contains options for running aur-out-of-date
 type Config struct {
-	Ignore  map[string]([]upstream.Version) `json:"ignore"`
-	Scripts map[string]string               `json:"scripts"`
+	Ignore              map[string]([]upstream.Version) `json:"ignore"`
+	Scripts             map[string]string               `json:"scripts"`
+	IncludeCoMaintainer bool                            `json:"includeCoMaintainer"`
 }
 
 // FromFile reads the config from the given filename
@@ -29,6 +30,13 @@ func FromFile(filename string) (*Config, error) {
 		return nil, err
 	}
 	return &config, nil
+}
+
+// FromString reads the config from an arbitrary JSON string
+func FromString(s string) (*Config, error) {
+	var config Config
+	err := json.Unmarshal([]byte(s), &config)
+	return &config, err
 }
 
 // IsIgnored determines whether the package in version is to be ignored
